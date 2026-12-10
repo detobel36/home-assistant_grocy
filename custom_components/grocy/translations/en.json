@@ -121,6 +121,9 @@
             "meal_plan": {
                 "name": "Meal plan"
             },
+            "meal_plan_sections": {
+                "name": "Meal plan sections"
+            },
             "shopping_list": {
                 "name": "Shopping list"
             },
@@ -138,6 +141,18 @@
             },
             "products": {
                 "name": "All products"
+            },
+            "locations": {
+                "name": "Storage locations"
+            },
+            "shopping_locations": {
+                "name": "Shopping locations"
+            },
+            "product_groups": {
+                "name": "Product groups"
+            },
+            "quantity_units": {
+                "name": "Quantity units"
             }
         },
         "todo": {

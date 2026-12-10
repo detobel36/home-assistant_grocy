@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, patch
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -22,15 +22,20 @@ from custom_components.grocy.const import (
     ATTR_CHORES,
     ATTR_EXPIRED_PRODUCTS,
     ATTR_EXPIRING_PRODUCTS,
+    ATTR_LOCATIONS,
     ATTR_MEAL_PLAN,
+    ATTR_MEAL_PLAN_SECTIONS,
     ATTR_MISSING_PRODUCTS,
     ATTR_OVERDUE_BATTERIES,
     ATTR_OVERDUE_CHORES,
     ATTR_OVERDUE_PRODUCTS,
     ATTR_OVERDUE_TASKS,
+    ATTR_PRODUCT_GROUPS,
     ATTR_PRODUCTS,
+    ATTR_QUANTITY_UNITS,
     ATTR_RECIPES,
     ATTR_SHOPPING_LIST,
+    ATTR_SHOPPING_LOCATIONS,
     ATTR_STOCK,
     ATTR_TASKS,
     CONF_API_KEY,
@@ -130,6 +135,27 @@ async def test_async_update_products_catalog(grocy_data) -> None:
 
     assert result == products
     grocy_data.api.generic.list.assert_called_once_with(EntityType.PRODUCTS)
+
+
+@pytest.mark.feature("stock_management")
+@pytest.mark.asyncio
+async def test_async_update_reference_collections(grocy_data) -> None:
+    """Verify reference sensors retrieve their matching Grocy object types."""
+    collection = [{"id": 1, "name": "Example"}]
+    grocy_data.api.generic.list.return_value = collection
+    expected = [
+        (ATTR_LOCATIONS, EntityType.LOCATIONS),
+        (ATTR_SHOPPING_LOCATIONS, EntityType.SHOPPING_LOCATIONS),
+        (ATTR_PRODUCT_GROUPS, EntityType.PRODUCT_GROUPS),
+        (ATTR_QUANTITY_UNITS, EntityType.QUANTITY_UNITS),
+    ]
+
+    for entity_key, _ in expected:
+        assert await grocy_data.async_update_data(entity_key) == collection
+
+    assert grocy_data.api.generic.list.call_args_list == [
+        call(entity_type) for _, entity_type in expected
+    ]
 
 
 # ─── async_update_chores ──────────────────────────────────────────────────────
@@ -377,6 +403,19 @@ async def test_async_update_meal_plan_empty(grocy_data) -> None:
     grocy_data.api.meal_plan.items.return_value = []
     result = await grocy_data.async_update_meal_plan()
     assert result == []
+
+
+@pytest.mark.feature("meal_planning")
+@pytest.mark.asyncio
+async def test_async_update_meal_plan_sections(grocy_data) -> None:
+    """Fetch configured meal sections from Grocy."""
+    sections = [{"id": 1, "name": "Breakfast"}, {"id": 2, "name": "Lunch"}]
+    grocy_data.api.generic.list.return_value = sections
+
+    result = await grocy_data.async_update_meal_plan_sections()
+
+    assert result == sections
+    grocy_data.api.generic.list.assert_called_once_with(EntityType.MEAL_PLAN_SECTIONS)
 
 
 # ─── async_update_batteries ───────────────────────────────────────────────────
@@ -778,6 +817,10 @@ def test_all_entity_keys_have_update_methods(hass, mock_grocy) -> None:
     expected_keys = {
         ATTR_STOCK,
         ATTR_PRODUCTS,
+        ATTR_LOCATIONS,
+        ATTR_SHOPPING_LOCATIONS,
+        ATTR_PRODUCT_GROUPS,
+        ATTR_QUANTITY_UNITS,
         ATTR_CHORES,
         ATTR_TASKS,
         ATTR_SHOPPING_LIST,
@@ -786,6 +829,7 @@ def test_all_entity_keys_have_update_methods(hass, mock_grocy) -> None:
         ATTR_OVERDUE_PRODUCTS,
         ATTR_MISSING_PRODUCTS,
         ATTR_MEAL_PLAN,
+        ATTR_MEAL_PLAN_SECTIONS,
         ATTR_OVERDUE_CHORES,
         ATTR_OVERDUE_TASKS,
         ATTR_BATTERIES,
