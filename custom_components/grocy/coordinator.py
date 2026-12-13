@@ -20,6 +20,7 @@ from grocy.data_models.task import Task
 from grocy.errors import GrocyError
 
 from .const import (
+    ATTR_STOCK,
     CONF_API_KEY,
     CONF_PORT,
     CONF_URL,
@@ -57,6 +58,9 @@ class GrocyCoordinatorData:
     shopping_list: list[ShoppingListProduct] | None = None
     shopping_lists: list[dict] | None = None
     stock: list[Product] | None = None
+    stock_locations: list[dict] | None = None
+    stock_by_location: dict[str, list[dict]] | None = None
+    products_catalog: list[dict] | None = None
     tasks: list[Task] | None = None
 
     def __setitem__(self, key, value):
@@ -121,6 +125,19 @@ class GrocyDataUpdateCoordinator(DataUpdateCoordinator[GrocyCoordinatorData]):
             key = entity.entity_description.key
             try:
                 data[key] = await self.grocy_data.async_update_data(key)
+                if key == ATTR_STOCK:
+                    data.stock_locations = getattr(
+                        self.grocy_data, "stock_locations", None
+                    )
+                    data.stock_by_location = getattr(
+                        self.grocy_data, "stock_by_location", None
+                    )
+                    data.products_catalog = getattr(
+                        self.grocy_data, "products_catalog", None
+                    )
+                    data.product_groups = getattr(
+                        self.grocy_data, "product_groups", None
+                    )
                 successful_updates += 1
             except Exception as error:  # pylint: disable=broad-except
                 # A 401 affects every entity; HA then asks the user for a new key.
@@ -136,6 +153,11 @@ class GrocyDataUpdateCoordinator(DataUpdateCoordinator[GrocyCoordinatorData]):
                 previous = getattr(self, "data", None)
                 if previous is not None:
                     data[key] = previous[key]
+                    if key == ATTR_STOCK:
+                        data.stock_locations = previous.stock_locations
+                        data.stock_by_location = previous.stock_by_location
+                        data.products_catalog = previous.products_catalog
+                        data.product_groups = previous.product_groups
 
         # Only raise UpdateFailed if every entity update failed
         if errors and successful_updates == 0:
